@@ -1,10 +1,18 @@
-3rd party software:
+# BlinkingSimulator
+A realistic simulation tool to create microscopy movies of blinking emitters:
+- creates different patterns: microtubules, mitochondria, random, filament, circular
+- realistic noise by using realistic sCMOS model: gain, variance and offset map
+- suitable to create large training and test datasets for training AI models
 
-Sofi simulation tool
-c-tiff-main
-mito pattern generator
-microtubules pattern generator- ref to DBLink
-software to create cam map:
-and NCS map reff
 
-for camera map: SMAP: 
+This project contains third-party code:
+1. brihtness.m
+- Source: https://github.com/lob-epfl/sofitool/tree/master/GUI/codeSimulation/funcs
+2. c-tiff-main: 
+- Source: https://github.com/abcucberkeley/c-tiff/releases
+
+
+## Citation
+
+If you use this code in your research, please cite our paper: 
+**[Enabling Real-Time Fluctuation-Based Super Resolution Imaging](https://doi.org/10.1101/2025.06.05.6580
