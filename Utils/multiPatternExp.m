@@ -1,10 +1,7 @@
-%%  This is function to simulate multiple experiments with same underlying pattern and blinking
-% it will create one folder for each patter (_Training)
-% with subfolders of Noisy, GT, MatlabSettings
-% each Noisy folder will include blinking movies of the same pattern with
-% different SNR and SBR settings
-% the first movie will have the highest SNR
-
+%%  This is function to simulate multiple experiments with a same underlying pattern and blinking
+% Only the noise and background level will change. The image sequence with
+% the highest SNR will include 1000 frames to reconstruct common SOFI target and the rest will have 20 frames
+% It will save the videos in 'Noisy' folder and deconvolved GT in 'GT' folder
 
 function [Optic, Cam, GroundT, Grid, Param, Pattern, Fluo] = multiPatternExp(basesettings_path, settings, subseq, useGPU)
 
@@ -26,14 +23,14 @@ fwhmout_range = settings.fwhmout_range; % [min_rest max_rest HSNR_level ]
 pattern_range = settings.pattern_range;
 num_snr = settings.num_snr;
 num_bg = settings.num_bg;
-num_movie = settings.num_movie;
+num_pattern = settings.num_pattern;
 plotfig = 0 ;
 Optic.rand_fwhm = settings.rand_fwhm;
 
 
 %% start the loop for different subfolders -- same settings/ different patters -- noise and BG varies in each image
 
-for pn = 1:num_movie
+for pn = 1:num_pattern
 
     GroundT.seed = randi([1 10000]) + pn;
     rng(GroundT.seed);
@@ -48,6 +45,11 @@ for pn = 1:num_movie
     
     subpath_noisy = [subpath filesep 'Noisy'];
     mkdir(subpath_noisy)
+
+    if settings.save_cleanvid
+        subpath_clean = [subpath filesep 'Clean'];
+        mkdir(subpath_clean)
+    end
 
     subpath_settings = [subpath filesep 'MatlabSettings'];
     mkdir(subpath_settings);
@@ -74,6 +76,8 @@ for pn = 1:num_movie
 
     end
     gtGen_v2(emitter_dist, GroundT, Param, GTpath, settings.subfold_name, plotfig, useGPU);
+    gtGen_v4(emitter_dist, GroundT, Param, GTpath, settings.subfold_name, plotfig, useGPU);
+
 
     % define different SNR and SBR for the same pattern
     Ion_list = [Ion_range(3), Ion_range(3), Ion_range(1), Ion_range(1), Ion_range(1) + (Ion_range(2) - Ion_range(1)).*rand(1, num_snr - 3)];
@@ -101,6 +105,7 @@ for pn = 1:num_movie
             Optic.rand_bg = settings.rand_bg(2);
         end
         Cam.shf_n = settings.shuf_noise;
+        Cam.cleanBG = settings.cleanBG;
         Fluo.Ion = Ion_list(ssnr);
         Optic.sbr = sbr_list(ssnr);
         Optic.st_sbr = stsbr_list(ssnr);
@@ -108,9 +113,18 @@ for pn = 1:num_movie
         Cam.rectime = settings.rectime((ssnr > 1) + 1 );
         % rng(GroundT.seed_origin);
         [blink_clean, Param] = blinkPSF(Grid, Cam, Fluo, Optic, Param);
-        [~, blinkvid] = bgGen_Cam_v2(blink_clean, Cam, Grid, Optic, subseq, useGPU);
+        if settings.save_cleanvid
+            [cleanvid, blinkvid] = bgGen_Cam_v2(blink_clean, Cam, Grid, Optic, subseq, useGPU);
+            name_clean = strcat(subpath_clean, filesep, sprintf('%02d',ssnr),'_cleanvid_', settings.subext);
+            parallelWriteTiff([name_clean,'.tif'], uint16(cleanvid));
+            %imwritestack(cleanvid,[name_clean,'.tif']);
+        else
+            [~, blinkvid] = bgGen_Cam_v2(blink_clean, Cam, Grid, Optic, subseq, useGPU);
+        end
+        
         name_noisy = strcat(subpath_noisy, filesep, sprintf('%02d',ssnr),'_noisyvid_', settings.subext);
-        imwritestack(blinkvid,[name_noisy,'.tif']);
+        parallelWriteTiff([name_noisy,'.tif'], uint16(blinkvid));
+        %imwritestack(blinkvid,[name_noisy,'.tif']);
     
     end
     Optic.fwhmout_list_list = fwhmout_list_list;

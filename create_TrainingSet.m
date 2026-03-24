@@ -61,7 +61,7 @@
 basesettings_path = 'Settings/BaseSettings_MISRGRU.m'; %% settings combinations
 run(basesettings_path)
 settings.seed = randi([1,10000]);
-settings.mainpath = 'TrainingSet/tiff_files/Dens1000_on3_off2_Cam_WillyFiltered';
+settings.mainpath = 'TrainingSet/tiff_files/test_Dens1000_on3_off2_Cam_WillyFiltered';
 mkdir(settings.mainpath);
 exp_time = 1000/Cam.fps; % exposure time in ms
 settings.ontime = 3*exp_time; % on-time in frames*exp_time
@@ -87,7 +87,8 @@ settings.num_bg = 0;
 settings.rand_bg = [0 1000]; %[0 1000];
 settings.rand_fwhm = [300 500];%[300 500];
 settings.rectime = [1 1];
-
+settings.num_pattern = 50;
+settings.save_cleanvid = 0;
 subseq = 50;
 useGPU = 1;
 

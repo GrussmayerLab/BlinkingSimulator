@@ -51,6 +51,9 @@ end
 if ~isfield(Cam, 'shf_n')
     Cam.shf_n = 0;
 end
+if ~isfield(Cam,'cleanBG')
+    Cam.cleanBG = 0; % if 1 , BG is included in the clean video
+end
 
 frames=size(blink_clean,3);
 grid_fct = round(Grid.pxnum/Optic.downfactor); % create new blank grid for downsampling
@@ -161,8 +164,13 @@ for nf = 1:num_loop
         st_bg = 0;
     end
     bgpsf_tmp = st_bg + max_bg.*bgpsf_tmp./mean(bgpsf_tmp(bgpsf_tmp>0),'all'); % rescale BG using weighting factor
-    blinkpsf_clean(:,:,strt:fnsh) = downSample (blpsf_tmp, Optic.downfactor, useGPU);
     blinkpsf_noisy(:,:,strt:fnsh) = downSample (blpsf_tmp+ bgpsf_tmp, Optic.downfactor, useGPU); 
+
+    if Cam.cleanBG
+        blinkpsf_clean(:,:,strt:fnsh) = blinkpsf_noisy(:,:,strt:fnsh);
+    else
+       blinkpsf_clean(:,:,strt:fnsh) = downSample (blpsf_tmp, Optic.downfactor, useGPU);
+    end
 
     clear bgpsf_tmp; %release memory
     clear blpsf_tmp;

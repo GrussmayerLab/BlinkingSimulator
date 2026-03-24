@@ -156,7 +156,7 @@ elseif Pattern.shape == "segment"
     emitternum = 0;
     pixel_area = (Grid.pxsize*1E-3)^2;
     patchno = Pattern.num;
-    L = Pattern.rmax;
+    L = ceil(Pattern.rmax/2);
     W = Pattern.rmin;
     offset = Pattern.center;
     theta = Pattern.theta ;
@@ -168,7 +168,24 @@ elseif Pattern.shape == "segment"
         ypos = [ypos; seg_y];
         
     end
+elseif Pattern.shape == "DNAorigami"
     
+    emitternum = 0;
+    pixel_area = (Grid.pxsize*1E-3)^2;
+    patchno = Pattern.num;
+    L = ceil(Pattern.rmax/2);
+    W = Pattern.rmin;
+    offset = Pattern.center;
+    theta = Pattern.theta ;
+    bindingSites = Pattern.bindingSites;
+    
+    for pn = 1:patchno
+        [seg_x, seg_y, nPulses, mask] = createPatch(L, W, Fluo.dens, theta(pn), offset(pn,:),pixel_area, mask, bindingSites);
+        emitternum = emitternum + nPulses;
+        xpos = [xpos; seg_x];
+        ypos = [ypos; seg_y];
+        
+    end    
 elseif Pattern.shape == "segment_movie"
 
 elseif Pattern.shape == "microtubules_movie"
@@ -434,31 +451,107 @@ end
 
 end
 
-function [seg_x,seg_y,nPulses, mask] = createPatch(L, W, dPulses, theta, offset, pixel_area, mask)
-%L:length, W:width
+% function [seg_x,seg_y,nPulses, mask] = createPatch(L, W, dPulses, theta, offset, pixel_area, mask)
+% %L:length, W:width
+% 
+% sample_area = 4*L*W*pixel_area; % in [um^2]
+% nPulses = round(dPulses * sample_area); clear sample_area;
+% 
+% v = [W*(2*rand(nPulses,1)-1), L*(2*rand(nPulses,1)-1)];
+% 
+% % Angles
+% cot = cos(theta);
+% sit = sin(theta);
+% %     cent_tmp = [(L/2*sit + W/2*cot),(L/2*cot - W/2*sit)];
+% 
+% % compute rotated coordinates
+% x = cot * v(:,1) - sit * v(:,2);
+% y = sit * v(:,1) + cot * v(:,2);
+% y = ceil((offset(2) ) + y);
+% x = ceil((offset(1) ) + x);
+% seg_x = x(x>0 & y>0);
+% seg_y = y(x>0 & y>0);
+% [meshx, meshy] = meshgrid(-W:0.2:W,-L:0.5:L);
+% bound_x = ceil(cot * meshx(:) - sit * meshy(:) + offset(1));
+% bound_y = ceil(sit * meshx(:) + cot * meshy(:) + offset(2));
+% in_bound = find(bound_x>0& bound_y>0& bound_x<size(mask,1)& bound_y< size(mask,2));
+% idx = sub2ind(size(mask), bound_x(in_bound), bound_y(in_bound));
+% mask(idx) = 1;
+% 
+% end
 
-sample_area = 4*L*W*pixel_area; % in [um^2]
-nPulses = round(dPulses * sample_area); clear sample_area;
+function [seg_x, seg_y, nPulses, mask] = createPatch(L, W, dPulses, theta, offset, pixel_area, mask, bindingpoints)
+% created by LLM by modifying the function above for adding bindingpoints
+% option
+% createPatch
+% L: length
+% W: width
+%
+% Optional:
+% bindingpoints - if provided, mask only this many equally spaced points
+%                 along the segment centerline instead of the full segment area
 
-v = [W*(2*rand(nPulses,1)-1), L*(2*rand(nPulses,1)-1)];
+sample_area = 4 * L * W * pixel_area; % in [um^2]
+nPulses = round(dPulses * sample_area); 
+clear sample_area;
+
+v = [W * (2 * rand(nPulses,1) - 1), L * (2 * rand(nPulses,1) - 1)];
 
 % Angles
 cot = cos(theta);
 sit = sin(theta);
-%     cent_tmp = [(L/2*sit + W/2*cot),(L/2*cot - W/2*sit)];
 
 % compute rotated coordinates
 x = cot * v(:,1) - sit * v(:,2);
 y = sit * v(:,1) + cot * v(:,2);
-y = ceil((offset(2) ) + y);
-x = ceil((offset(1) ) + x);
-seg_x = x(x>0 & y>0);
-seg_y = y(x>0 & y>0);
-[meshx, meshy] = meshgrid(-W:0.2:W,-L:0.5:L);
-bound_x = ceil(cot * meshx(:) - sit * meshy(:) + offset(1));
-bound_y = ceil(sit * meshx(:) + cot * meshy(:) + offset(2));
-in_bound = find(bound_x>0& bound_y>0& bound_x<size(mask,1)& bound_y< size(mask,2));
-idx = sub2ind(size(mask), bound_x(in_bound), bound_y(in_bound));
-mask(idx) = 1;
+y = ceil(offset(2) + y);
+x = ceil(offset(1) + x);
+
+seg_x = x(x > 0 & y > 0);
+seg_y = y(x > 0 & y > 0);
+
+% --- original behavior: fill full segment area ---
+if nargin < 8 || isempty(bindingpoints)
+
+    [meshx, meshy] = meshgrid(-W:0.2:W, -L:0.5:L);
+    bound_x = ceil(cot * meshx(:) - sit * meshy(:) + offset(1));
+    bound_y = ceil(sit * meshx(:) + cot * meshy(:) + offset(2));
+
+    in_bound = find(bound_x > 0 & bound_y > 0 & ...
+                    bound_x <= size(mask,1) & bound_y <= size(mask,2));
+
+    idx = sub2ind(size(mask), bound_x(in_bound), bound_y(in_bound));
+    mask(idx) = 1;
+    seg_x = bound_x;
+    seg_y = bound_y;
+
+% --- new behavior: fill only equally spaced binding points ---
+else
+    if bindingpoints < 1 || floor(bindingpoints) ~= bindingpoints
+        error('bindingpoints must be a positive integer');
+    end
+
+    % Equally spaced points along the centerline of the segment.
+    % Since your segment extends from -L to L, total length is 2L.
+    if bindingpoints == 1
+        line_pos = 0;
+    else
+        line_pos = linspace(-L, L, bindingpoints);
+    end
+
+    % Centerline has width-coordinate = 0
+    bp_local_x = zeros(size(line_pos));
+    bp_local_y = line_pos;
+
+    % Rotate and translate
+    bound_x = ceil(cot * bp_local_x(:) - sit * bp_local_y(:) + offset(1));
+    bound_y = ceil(sit * bp_local_x(:) + cot * bp_local_y(:) + offset(2));
+
+    in_bound = find(bound_x > 0 & bound_y > 0 & ...
+                    bound_x <= size(mask,1) & bound_y <= size(mask,2));
+
+    idx = sub2ind(size(mask), bound_x(in_bound), bound_y(in_bound));
+    mask(idx) = 1;
+end
 
 end
