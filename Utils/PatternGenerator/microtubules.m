@@ -9,7 +9,7 @@
 %
 % Jelle Komen
 
-function tubels_mask = microtubules(grid_size, scale, diameter_tubes, tubules, plot_figure)
+function [tubels_mask, paths, path_alpha0s] = microtubules(grid_size, scale, diameter_tubes, tubules, plot_figure)
     
     % constants setup
     padded_FOV_size = 0; %[um]
@@ -33,6 +33,7 @@ function tubels_mask = microtubules(grid_size, scale, diameter_tubes, tubules, p
     std_length = 7; %[um]% originally 5
     % initialize paths list
     paths = {};
+    path_alpha0s = [];
 
     % maximal and minimal microtubule length
     max_length = 20; %originally 5 * std_length;
@@ -55,6 +56,8 @@ function tubels_mask = microtubules(grid_size, scale, diameter_tubes, tubules, p
         Xi = cat(3, Xi, X0i);
         vni = [cos(alpha0); sin(alpha0)];
         lenthni = 0;
+        angles_i = [];
+        vstep_i  = [];
 
         while lenthni <= lengthi
             % Sample a direction satisfying the stiffness constraint
@@ -70,6 +73,10 @@ function tubels_mask = microtubules(grid_size, scale, diameter_tubes, tubules, p
             % Length so far
             lengthi = lengthi + step_size;
 
+            % Store angle and step size for this segment
+            angles_i = [angles_i, alphai];
+            vstep_i  = [vstep_i,  step_size];
+
             if any(Xni >= padded_FOV_size + FOV_size) || any(Xni < padded_FOV_size - pixel_size)
                 break;
             end
@@ -77,14 +84,18 @@ function tubels_mask = microtubules(grid_size, scale, diameter_tubes, tubules, p
             % Store the path
             Xi = cat(3, Xi, Xni);
         end
-        % Store the microtuble
-        paths{end + 1} = Xi;
+        % Store the microtubule with its angle sequence
+        path_struct.waypoints = Xi;
+        path_struct.angles    = angles_i;
+        path_struct.vstep     = vstep_i;
+        path_struct.start     = X0i;
+        paths{end + 1} = path_struct;
+        path_alpha0s(end + 1) = alpha0;
 
         if plot_figure == true
             % Plot resulting microtubules for visualization
-            a = Xi(1, :);
-            b = Xi(2, :);
-            plot(a, b);
+            wp = squeeze(path_struct.waypoints);  % always [2 x num_waypoints]
+            plot(wp(1, :), wp(2, :));
             hold on;
         end
         % randomly add parallel microtubules
@@ -92,19 +103,23 @@ function tubels_mask = microtubules(grid_size, scale, diameter_tubes, tubules, p
 
         if(rand() < 0.05)
             X2i_list = [];
-            shift = datasample(-5:5, 2, "Weights", probabilities) * pixel_size;
+            shift = datasample(-5:5, 2, 'Weights', probabilities) * pixel_size;
             for j = 1:size(Xi, 3)
                 if Xi(1, j) + shift(1) > (padded_FOV_size + FOV_size) || Xi(1, j) + shift(1) < 0 || ...
                         Xi(2, j) + shift(2) > (padded_FOV_size + FOV_size) || Xi(2, j) + shift(2) < 0
                     break;
                 end
 
-                X2i_list = cat(3, X2i_list, (Xi(:,:,j) + shift(:)));
+                X2i_list = cat(3, X2i_list, (path_struct.waypoints(:,:,j) + shift(:)));
             end
             if ~isempty(X2i_list)
-                X2i = X2i_list;
-                paths{end + 1} = X2i;
-            end  
+                par_struct.waypoints = X2i_list;
+                par_struct.angles    = angles_i;
+                par_struct.vstep     = vstep_i;
+                par_struct.start     = X0i + shift(:);
+                paths{end + 1} = par_struct;
+                path_alpha0s(end + 1) = alpha0;
+            end
         end
     end
 
@@ -124,7 +139,7 @@ function tubels_mask = microtubules(grid_size, scale, diameter_tubes, tubules, p
     temp_tubes = zeros(grid_size, grid_size, "uint8");
     for i = 1:length(paths)
         % Current microtubule path
-        xy_ref = refine_points(paths{i}, refine_factor);
+        xy_ref = refine_points(paths{i}.waypoints, refine_factor);
         xy_tube = int32(xy_ref / (pixel_size));
         % Project locations on the grid and set corresponding pixels to 1
         for j = 1:size(xy_tube, 1)
@@ -183,9 +198,6 @@ function xy_refined = refine_points(xy, Nr)
 end
 
 function thickened_matrix = dilate_lines(matrix, line_thickness)
-    % Create a structuring element for dilation
-    se = strel("square", line_thickness);
-
-    % Dilate the matrix using the structuring element
+    se = strel('square', line_thickness);
     thickened_matrix = imdilate(matrix, se);
 end

@@ -184,7 +184,7 @@ elseif Pattern.shape == "microtubules_movie"
      
     mask = Pattern.mask | stick_mask;
 
-    emitternum = Grid.pxnum^2 * pixel_area * Fluo.dens;
+    emitternum = round(Grid.pxnum^2 * pixel_area * Fluo.dens);
 
     % Generate random coordinates within the square
     x_coords = rand(emitternum, 1) * (Grid.pxnum - 1); % Generate random x-coordinates
@@ -221,7 +221,7 @@ elseif Pattern.shape == "microtubules"
 
     while ~succes && attempt <= maxAttempts
         try
-            mask = microtubules(Grid.pxnum, Grid.pxsize, Pattern.rmax, Pattern.num, plotfig);
+            [mask, ~, ~] = microtubules(Grid.pxnum, Grid.pxsize, Pattern.rmax, Pattern.num, plotfig);
             succes = true;
         catch ME
             % If an error occurs, display the error message and increment the attempt counter
@@ -230,7 +230,7 @@ elseif Pattern.shape == "microtubules"
             pause(1);  % Add a small pause before retrying
         end
     end
-    emitternum = Grid.pxnum^2 * pixel_area * Fluo.dens;
+    emitternum = round(Grid.pxnum^2 * pixel_area * Fluo.dens);
 
     % Generate random coordinates within the square
     x_coords = rand(emitternum, 1) * (Grid.pxnum - 1); % Generate random x-coordinates
@@ -273,7 +273,7 @@ elseif Pattern.shape == "mithocondria"
         disp(['Attempt to create mithocondria mask' ' failed with error: ', ME.message]);
     end
     
-    emitternum = Grid.pxnum^2 * pixel_area * Fluo.dens;
+    emitternum = round(Grid.pxnum^2 * pixel_area * Fluo.dens);
     
     % Generate random coordinates for the edges
     x_coords = rand(emitternum, 1) * (Grid.pxnum - 1); % Generate random x-coordinates
@@ -303,6 +303,141 @@ elseif Pattern.shape == "mithocondria"
     
     xpos = col_indices;
     ypos = row_indices;
+
+elseif Pattern.shape == "microtubules_dynamic"
+% Generating mask, emitter locations, and per-frame positions for
+% dynamically fluctuating microtubules.
+%
+% Required extra Pattern fields:
+%   Pattern.Dyn   struct passed to mt_fluctuations (sigma_angle, L_corr,
+%                 drift_D, fps, cosa)
+%
+% Extra Param outputs:
+%   Param.pos_perframe  [emitternum x frames x 2]  per-frame (y,x) positions
+%   Param.mt_id         [emitternum x 1]            which MT each emitter belongs to
+
+    pixel_area = (Grid.pxsize * 1e-3)^2;
+    frames     = Pattern.Dyn.fps * Pattern.rectime;
+    maxAttempts = 5;
+    attempt = 1;
+    succes  = false;
+
+    while ~succes && attempt <= maxAttempts
+        try
+            [mask_frame1, mt_paths, mt_alpha0s] = microtubules( ...
+                Grid.pxnum, Grid.pxsize, Pattern.rmax, Pattern.num, plotfig);
+            succes = true;
+        catch ME
+            fprintf('microtubules attempt %d failed: %s\n  in %s line %d\n', ...
+                attempt, ME.message, ME.stack(1).name, ME.stack(1).line);
+            attempt = attempt + 1;
+        end
+    end
+    if ~succes
+        error('dataGen: microtubules failed after %d attempts', maxAttempts);
+    end
+
+    % Simulate fluctuations across all frames
+    [paths_perframe, masks_stack] = mt_fluctuations( ...
+        mt_paths, mt_alpha0s, frames, Grid.pxnum, Grid.pxsize, Pattern.Dyn, Pattern.rmax);
+
+    % Seed emitters on frame-1 mask (same stochastic method as "microtubules")
+    mask        = mask_frame1;
+    emitternum  = round(Grid.pxnum^2 * pixel_area * Fluo.dens);
+    x_coords    = rand(emitternum, 1) * (Grid.pxnum - 1);
+    y_coords    = rand(emitternum, 1) * (Grid.pxnum - 1);
+    idx         = sub2ind(size(mask), ceil(x_coords), ceil(y_coords));
+    whole_FOV   = zeros(Grid.pxnum, Grid.pxnum);
+    whole_FOV(idx) = 1;
+    result      = double(mask) .* whole_FOV;
+    [row_indices, col_indices] = find(result);
+
+    xpos = col_indices;
+    ypos = row_indices;
+
+    % Assign each emitter to its nearest MT
+    emitternum_actual = numel(xpos);
+    mt_id = zeros(emitternum_actual, 1);
+    for kk = 1:emitternum_actual
+        ex = xpos(kk) * Grid.pxsize / 1000;  % convert px -> um
+        ey = ypos(kk) * Grid.pxsize / 1000;
+        best_mt   = 1;
+        best_dist = Inf;
+        for mi = 1:numel(mt_paths)
+            wp = squeeze(mt_paths{mi}.waypoints);  % [2 x num_steps]
+            dists = sqrt((wp(1,:) - ex).^2 + (wp(2,:) - ey).^2);
+            d = min(dists);
+            if d < best_dist
+                best_dist = d;
+                best_mt   = mi;
+            end
+        end
+        mt_id(kk) = best_mt;
+    end
+
+    % For each emitter find its segment index and fractional position along that
+    % segment on its assigned MT. Using a continuous fractional position prevents
+    % multiple emitters from collapsing to the same waypoint (waypoints are ~75 px
+    % apart, so snapping to the nearest waypoint would create sparse discrete spots).
+    seg_id   = zeros(emitternum_actual, 1);
+    seg_frac = zeros(emitternum_actual, 1);
+    for kk = 1:emitternum_actual
+        ex = xpos(kk) * Grid.pxsize / 1000;
+        ey = ypos(kk) * Grid.pxsize / 1000;
+        mi = mt_id(kk);
+        wp = squeeze(mt_paths{mi}.waypoints);  % [2 x (N+1)]: wp(1,:)=x, wp(2,:)=y
+        n_wp = size(wp, 2);
+        best_seg  = 1;
+        best_t    = 0;
+        best_dist = Inf;
+        for s = 1:(n_wp - 1)
+            d      = wp(:, s+1) - wp(:, s);
+            len_sq = d(1)^2 + d(2)^2;
+            if len_sq < 1e-12
+                t = 0;
+            else
+                t = ((ex - wp(1,s)) * d(1) + (ey - wp(2,s)) * d(2)) / len_sq;
+                t = max(0, min(1, t));
+            end
+            dist = sqrt((ex - wp(1,s) - t*d(1))^2 + (ey - wp(2,s) - t*d(2))^2);
+            if dist < best_dist
+                best_dist = dist;
+                best_seg  = s;
+                best_t    = t;
+            end
+        end
+        seg_id(kk)   = best_seg;
+        seg_frac(kk) = best_t;
+    end
+
+    % Build pos_perframe [emitternum x frames x 2] in pixel coords (y, x).
+    % Each emitter is placed at its fractional position along its assigned segment,
+    % preserving continuous spacing along the MT as it moves.
+    pos_perframe = zeros(emitternum_actual, frames, 2);
+    px_per_um    = 1000 / Grid.pxsize;
+    for f = 1:frames
+        for kk = 1:emitternum_actual
+            mi  = mt_id(kk);
+            si  = seg_id(kk);
+            t   = seg_frac(kk);
+            wp  = paths_perframe{f, mi}.waypoints;
+            n_wp = size(wp, 3);
+            si0 = min(si,     n_wp);
+            si1 = min(si + 1, n_wp);
+            px  = wp(1,1,si0) + t * (wp(1,1,si1) - wp(1,1,si0));  % x [um]
+            py  = wp(2,1,si0) + t * (wp(2,1,si1) - wp(2,1,si0));  % y [um]
+            pos_perframe(kk, f, 1) = round(py * px_per_um);  % y → dim 1
+            pos_perframe(kk, f, 2) = round(px * px_per_um);  % x → dim 2
+        end
+    end
+
+    % Clamp to grid bounds
+    pos_perframe(:,:,1) = max(1, min(Grid.pxnum, pos_perframe(:,:,1)));
+    pos_perframe(:,:,2) = max(1, min(Grid.pxnum, pos_perframe(:,:,2)));
+
+    % Store as temps; in_bound filtering happens below after Param.pos is set
+    pos_perframe_dyn = pos_perframe;
+    mt_id_dyn        = mt_id;
 
 elseif Pattern.shape == "polygon"
 % Generating mask and emitter locations for random polygon shape
@@ -414,6 +549,16 @@ end
 
 Param.pos = [yclean, xclean];
 Param.emitternum = size(xclean,1);
+
+if Pattern.shape == "microtubules"
+    Param.mask = mask;
+end
+
+if Pattern.shape == "microtubules_dynamic"
+    Param.pos_perframe  = pos_perframe_dyn(in_bound, :, :);
+    Param.mt_id         = mt_id_dyn(in_bound);
+    Param.masks_stack   = masks_stack;
+end
 
 emitter_dist = double(emitter_dist);
 mask = logical(mask);

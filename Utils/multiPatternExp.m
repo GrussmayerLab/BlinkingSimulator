@@ -10,6 +10,10 @@ function [Optic, Cam, GroundT, Grid, Param, Pattern, Fluo] = multiPatternExp(bas
 
 run(basesettings_path);
 
+% Optional grid/optic overrides from calling script (e.g. one_sample.m)
+if isfield(settings, 'pxnum'),      Grid.pxnum = settings.pxnum;                                           end
+if isfield(settings, 'downfactor'), Optic.downfactor = settings.downfactor; GroundT.downfactor = settings.downfactor; end
+
 % extract the varying settings from the input
 GroundT.seed = settings.seed;
 GroundT.seed_origin =  settings.seed;
@@ -69,16 +73,24 @@ for pn = 1:num_movie
             Param.pos = [Param.pos; Param_tmp.pos];
             Param.emitternum = Param.emitternum + Param_tmp.emitternum;
             emitter_dist = emitter_dist + emitter_dist_tmp;
-
+            if isfield(Param_tmp, 'mask')
+                if isfield(Param, 'mask')
+                    Param.mask = Param.mask | Param_tmp.mask;
+                else
+                    Param.mask = Param_tmp.mask;
+                end
+            end
         end
 
     end
+    Param.pxnum  = Grid.pxnum;
+    Param.pxsize = Grid.pxsize;
     gtGen_v2(emitter_dist, GroundT, Param, GTpath, settings.subfold_name, plotfig, useGPU);
 
     % define different SNR and SBR for the same pattern
-    Ion_list = [Ion_range(3), Ion_range(3), Ion_range(1), Ion_range(1), Ion_range(1) + (Ion_range(2) - Ion_range(1)).*rand(1, num_snr - 3)];
-    sbr_list = [sbr_range(3), sbr_range(1), sbr_range(3), sbr_range(1), sbr_range(1) + (sbr_range(2) - sbr_range(1)).*rand(1, num_snr - 3)];
-    stsbr_list =  [stsbr_range(3), stsbr_range(1) + (stsbr_range(2) - stsbr_range(1)).*rand(1, num_snr)];
+    Ion_list = [Ion_range(3), Ion_range(3), Ion_range(1), Ion_range(1), Ion_range(1) + (Ion_range(2) - Ion_range(1)).*rand(1, max(0, num_snr - 3))];
+    sbr_list = [sbr_range(3), sbr_range(1), sbr_range(3), sbr_range(1), sbr_range(1) + (sbr_range(2) - sbr_range(1)).*rand(1, max(0, num_snr - 3))];
+    stsbr_list = [stsbr_range(3), stsbr_range(1) + (stsbr_range(2) - stsbr_range(1)).*rand(1, numel(Ion_list) - 1)];
     %fwhmout_list = [fwhmout_range(3), fwhmout_range(1) + (fwhmout_range(2) - fwhmout_range(1)).*rand(1, num_snr)];
     fwhmout_list_list = cell(1,numel(Ion_list));
     for ssnr = 1:numel(Ion_list)
@@ -100,7 +112,7 @@ for pn = 1:num_movie
         else
             Optic.rand_bg = settings.rand_bg(2);
         end
-        Cam.shf_n = settings.shuf_noise;
+        if isfield(settings, 'shuf_noise'), Cam.shf_n = settings.shuf_noise; end
         Fluo.Ion = Ion_list(ssnr);
         Optic.sbr = sbr_list(ssnr);
         Optic.st_sbr = stsbr_list(ssnr);
@@ -111,7 +123,18 @@ for pn = 1:num_movie
         [~, blinkvid] = bgGen_Cam_v2(blink_clean, Cam, Grid, Optic, subseq, useGPU);
         name_noisy = strcat(subpath_noisy, filesep, sprintf('%02d',ssnr),'_noisyvid_', settings.subext);
         imwritestack(blinkvid,[name_noisy,'.tif']);
-    
+
+        %% Save MT line image alongside the HighSNR movie (ssnr==1)
+        if ssnr == 1 && isfield(Param, 'mask')
+            fwhm_px      = Optic.fwhm_psf / Grid.pxsize;
+            otf_lines    = psf2otf(generate_psf(fwhm_px), [Grid.pxnum Grid.pxnum]);
+            mt_lines     = real(ifft2(fft2(double(Param.mask)) .* otf_lines));
+            mt_lines_down   = downSample(max(mt_lines, 0), Optic.downfactor, useGPU);
+            mt_lines_uint16 = uint16(mt_lines_down ./ (max(mt_lines_down(:)) + eps) * 65535);
+            name_lines = strcat(subpath_noisy, filesep, '00_mt_lines_', settings.subext);
+            imwritestack(mt_lines_uint16, [name_lines '.tif']);
+        end
+
     end
     Optic.fwhmout_list_list = fwhmout_list_list;
 

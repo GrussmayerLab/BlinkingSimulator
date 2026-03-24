@@ -1,4 +1,4 @@
-function [blinkpsf_clean, blinkpsf_noisy] = bgGen_Cam(blink_clean, Cam, Grid, Optic, subseq, useGPU)
+function [blinkpsf_clean, blinkpsf_noisy] = bgGen_Cam_v2(blink_clean, Cam, Grid, Optic, subseq, useGPU)
 %
 % Inputs:
 % Cam           struct

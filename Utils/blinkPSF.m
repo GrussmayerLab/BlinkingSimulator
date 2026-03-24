@@ -69,8 +69,22 @@ parfor kk = 1:Param.emitternum
     emitter_brightness(kk,:) = brightness(Fluo.Ion, ontime_factor, offtime_factor, time_bl, frames);
 end
 
-for kk = 1:Param.emitternum
-   blink_clean(Param.pos(kk, 2), Param.pos(kk, 1), :) = emitter_brightness(kk, :);
+if isfield(Param, 'pos_perframe')
+    % Dynamic case: emitter positions change each frame
+    for kk = 1:Param.emitternum
+        for f = 1:frames
+            py = Param.pos_perframe(kk, f, 1);
+            px = Param.pos_perframe(kk, f, 2);
+            if py >= 1 && py <= Grid.pxnum && px >= 1 && px <= Grid.pxnum
+                blink_clean(py, px, f) = blink_clean(py, px, f) + emitter_brightness(kk, f);
+            end
+        end
+    end
+else
+    % Static case: original behaviour
+    for kk = 1:Param.emitternum
+        blink_clean(Param.pos(kk, 2), Param.pos(kk, 1), :) = emitter_brightness(kk, :);
+    end
 end
 clear emitter_brightness;
 
