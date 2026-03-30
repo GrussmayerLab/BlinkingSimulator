@@ -15,24 +15,24 @@ run(basesettings_path);
 settings.seed          = 42;
 settings.mainpath      = 'one_sample_dynamic_output';
 settings.num_movie     = 1;
-settings.num_snr       = 2;
+settings.num_snr       = 12;  % 3 off-times × 4 Ion values
 settings.num_bg        = 0;
 settings.subfold_name  = 'Training_';
 settings.subext        = '_mct';
-settings.pattern_range = [5 15];
-settings.dens          = [1000, 1000];
+settings.pattern_range = [20 100];
+settings.dens          = [5000, 5000];
 settings.rectime       = [1 1];
 settings.rand_bg       = [0 1000];
 settings.rand_fwhm     = [300 500];
-settings.sbr_range     = [0.5 0.15 15];
+settings.sbr_range     = [15 15 15];
 settings.stsbr_range   = [10 10 30];
-settings.Ion_range     = [20 100 200];
+settings.Ion_list      = [100, 80, 60, 40];
+settings.offtime_list  = [600, 1200, 2400];
 settings.fwhmout_range = [2000 4000 3000];
 
 exp_time             = 1000 / Cam.fps;
-settings.ontime      = 3 * exp_time;
-settings.offtime     = 2 * exp_time;
-settings.avg_bleach  = 50;
+settings.ontime      = 1 * exp_time;
+settings.avg_bleach  = 500;
 
 %% Grid overrides for preview (full pipeline uses 1280px)
 settings.pxnum      = 1024;  % must be > 277px (GT PSF kernel size)
