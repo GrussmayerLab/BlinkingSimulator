@@ -12,7 +12,7 @@ Pattern.rmax = 1;     % Outer radius in pixels / tube diameter
 Pattern.rmin = 0.6*Pattern.rmax;
 
 % OU dynamics parameters — controls MT shape fluctuations
-Pattern.Dyn.sigma_angle = 0.8;   % rad — equilibrium bend amplitude per segment
+Pattern.Dyn.sigma_angle = 0.4;   % rad — equilibrium bend amplitude per segment
 Pattern.Dyn.L_corr      = 1;     % segments — spatial smoothness of bending
 Pattern.Dyn.drift_D     = 0.000000;      % um^2/s — whole-MT lateral drift (0 = disabled)
 Pattern.Dyn.cosa        = 0.05;

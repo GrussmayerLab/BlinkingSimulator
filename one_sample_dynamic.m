@@ -35,13 +35,33 @@ settings.offtime     = 2 * exp_time;
 settings.avg_bleach  = 50;
 
 %% Grid overrides for preview (full pipeline uses 1280px)
-settings.pxnum      = 512;   % must be > 277px (GT PSF kernel size)
-settings.downfactor = 4;     % 512/4 = 128px output
+settings.pxnum      = 1024;  % must be > 277px (GT PSF kernel size)
+settings.downfactor = 4;     % 1024/4 = 256px output
 
 mkdir(settings.mainpath);
-subseq = 10; useGPU = 0;
+subseq = 10; useGPU = 1;
 
-multiPatternExp_dynamic(basesettings_path, settings, subseq, useGPU);
+[Optic, ~, GroundT, Grid, Param, ~, ~] = multiPatternExp_dynamic(basesettings_path, settings, subseq, useGPU);
+
+%% Build per-frame emitter distribution and generate super-resolved GT movie
+% Param.pos_perframe: [emitternum × frames × 2] — (y,x) per frame
+if isfield(Param, 'pos_perframe')
+    num_frames = size(Param.pos_perframe, 2);
+    emitter_dist_movie = zeros(Grid.pxnum, Grid.pxnum, num_frames);
+    for f = 1:num_frames
+        py = Param.pos_perframe(:, f, 1);
+        px = Param.pos_perframe(:, f, 2);
+        emitter_dist_movie(:,:,f) = accumarray([py, px], 1, [Grid.pxnum, Grid.pxnum]);
+    end
+
+    % Use only the 2x super-resolved level (135 nm) for the movie GT
+    GroundT_movie          = GroundT;
+    GroundT_movie.upfactor = [2];
+    GroundT_movie.fwhm     = [Optic.fwhm_psf / 2];  % 135 nm with default 270 nm PSF
+
+    GTpath = [settings.mainpath filesep '001_Training_' filesep 'GT'];
+    gtGen_movie(emitter_dist_movie, GroundT_movie, Param, GTpath, settings.subfold_name, 0, useGPU);
+end
 
 %% Visualise output
 noisypath = [settings.mainpath filesep '001_Training_' filesep 'Noisy'];
@@ -63,3 +83,14 @@ imagesc(img); axis image off; colormap(gca, hot); title('Low SNR — frame 1');
 mt_lines = loadData([noisypath filesep '00_mt_lines__mct.tif']);
 figure('Name', 'MT lines — moving structures');
 implay(double(mt_lines) ./ 65535);
+
+%% Play 2x super-resolved cumulant GT movie
+gt_cum_path = [settings.mainpath filesep '001_Training_' filesep 'GT' filesep ...
+    'ConvDown' filesep 'Rescaled_GTcum'];
+gt_cum_fwhm = Optic.fwhm_psf / 2;
+gt_cum_file = [gt_cum_path filesep '2o_cum_' settings.subfold_name '_GTconvres_' num2str(gt_cum_fwhm) 'nm.tif'];
+if exist(gt_cum_file, 'file')
+    gt_cum_movie = loadData(gt_cum_file);
+    figure('Name', '2o cum GT movie — super-resolved');
+    implay(double(gt_cum_movie) ./ 65535);
+end

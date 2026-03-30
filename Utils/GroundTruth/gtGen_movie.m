@@ -49,7 +49,8 @@ for fl = 1:numel(fwhm_list)
     %% For each FWHM values apply convolution on real sample - downsample onto camera - upsample to create final high resolution GT 
     fi = upfactor_list(fl);
     strt = min(fi,2);
-    accumulated_dataint_sofi = zeros(fi*((pxnum / GroundT.downfactor) - 3)-(fi - 1), fi*((pxnum / GroundT.downfactor)-3) - (fi -1), num_frames);
+    accumulated_dataint_sofi    = zeros(fi*((pxnum / GroundT.downfactor) - 3)-(fi - 1), fi*((pxnum / GroundT.downfactor)-3) - (fi -1), num_frames);
+    accumulated_dataint_soficum = zeros(fi*((pxnum / GroundT.downfactor) - 3)-(fi - 1), fi*((pxnum / GroundT.downfactor)-3) - (fi -1), num_frames);
     for frame = 1:num_frames
         emitter_frame = emitter_dist(:, :, frame);
 
@@ -94,7 +95,8 @@ for fl = 1:numel(fwhm_list)
         dataint_soficum = dataint_soficum(strt:end-(fi - strt),strt:end-(fi - strt));
         dataint_soficum(dataint_soficum<0)=0;
         dataint_soficum = 2^16.*dataint_soficum./(max(dataint_soficum(:)));
-        accumulated_dataint_sofi(:, :, frame) = dataint_sofi;
+        accumulated_dataint_sofi(:, :, frame)    = dataint_sofi;
+        accumulated_dataint_soficum(:, :, frame) = dataint_soficum;
 
         % upsampling and rescaling for higher resolution
         % dataint=downSample(SIM,ceil(downfactor/fi), useGPU);
@@ -125,7 +127,7 @@ for fl = 1:numel(fwhm_list)
     mkdir(sofi_pathcum)
     if savepath      
         %imwritestack((accumulated_dataint),[savepath,filesep,num2str(fi),'o_' folname,'_GTconv',num2str(psf_gt),'nm.tif']);
-        imwritestack((accumulated_dataint_sofi),[sofi_path,filesep,num2str(fi),'o_' folname,'_GTconvres_',num2str(psf_gt),'nm.tif']);
-        %imwritestack((accumulated_dataint_soficum),[sofi_pathcum,filesep,num2str(fi),'o_cum_' folname,'_GTconvres_',num2str(psf_gt),'nm.tif']);   
+        imwritestack((accumulated_dataint_sofi),   [sofi_path,   filesep, num2str(fi), 'o_'     folname, '_GTconvres_',  num2str(psf_gt), 'nm.tif']);
+        imwritestack((accumulated_dataint_soficum), [sofi_pathcum, filesep, num2str(fi), 'o_cum_' folname, '_GTconvres_', num2str(psf_gt), 'nm.tif']);
     end
 end
