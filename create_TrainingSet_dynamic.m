@@ -15,21 +15,20 @@ settings.mainpath = 'TrainingSet/tiff_files/Dynamic_Dens1000_on3_off2';
 mkdir(settings.mainpath);
 
 exp_time          = 1000 / Cam.fps;
-settings.ontime   = 3 * exp_time;
-settings.offtime  = 2 * exp_time;
-settings.avg_bleach = 50;
+settings.ontime       = 1 * exp_time;          % on-time: 10 ms at 100 fps
+settings.offtime_list = [600, 1200, 2400];     % three off-times → three emitter densities
+settings.avg_bleach   = 500;
 
-settings.dens          = [1000, 1000];
-settings.pattern_range = [15 50];
+settings.dens          = [5000, 5000];          % emitter density (#emitters/um^2) per pattern
+settings.pattern_range = [20 100];              % number of MTs per FOV
 
-% [min max HighSNR_level]
-settings.sbr_range    = [0.5 0.15 15];
+settings.sbr_range    = [15 15 15];             % signal-to-background ratio (fixed at 15)
 settings.stsbr_range  = [10 10 30];
-settings.Ion_range    = [20 100 200];
+settings.Ion_list     = [100, 80, 60, 40];      % 4 SNR levels per off-time
 settings.fwhmout_range = [2000 4000 3000];
 
 settings.num_movie = 50;
-settings.num_snr   = 10;
+settings.num_snr   = 12;  % 3 off-times × 4 Ion values
 settings.num_bg    = 0;
 settings.rand_bg   = [0 1000];
 settings.rand_fwhm = [300 500];

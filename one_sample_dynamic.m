@@ -64,33 +64,33 @@ if isfield(Param, 'pos_perframe')
 end
 
 %% Visualise output
-noisypath = [settings.mainpath filesep '001_Training_' filesep 'Noisy'];
-figure('Name', 'Dynamic preview', 'Position', [50 50 1100 380]);
-
-subplot(1,3,1);
-img = imread([noisypath filesep '00_mt_lines__mct.tif']);
-imagesc(img); axis image off; colormap(gca, gray); title('MT lines — frame 1');
-
-subplot(1,3,2);
-img = imread([noisypath filesep '01_noisyvid__mct.tif']);
-imagesc(img); axis image off; colormap(gca, hot); title('High SNR — frame 1');
-
-subplot(1,3,3);
-img = imread([noisypath filesep '02_noisyvid__mct.tif']);
-imagesc(img); axis image off; colormap(gca, hot); title('Low SNR — frame 1');
-
-%% Play MT line movie
-mt_lines = loadData([noisypath filesep '00_mt_lines__mct.tif']);
-figure('Name', 'MT lines — moving structures');
-implay(double(mt_lines) ./ 65535);
-
-%% Play 2x super-resolved cumulant GT movie
-gt_cum_path = [settings.mainpath filesep '001_Training_' filesep 'GT' filesep ...
-    'ConvDown' filesep 'Rescaled_GTcum'];
-gt_cum_fwhm = Optic.fwhm_psf / 2;
-gt_cum_file = [gt_cum_path filesep '2o_cum_' settings.subfold_name '_GTconvres_' num2str(gt_cum_fwhm) 'nm.tif'];
-if exist(gt_cum_file, 'file')
-    gt_cum_movie = loadData(gt_cum_file);
-    figure('Name', '2o cum GT movie — super-resolved');
-    implay(double(gt_cum_movie) ./ 65535);
-end
+% noisypath = [settings.mainpath filesep '001_Training_' filesep 'Noisy'];
+% figure('Name', 'Dynamic preview', 'Position', [50 50 1100 380]);
+%
+% subplot(1,3,1);
+% img = imread([noisypath filesep '00_mt_lines__mct.tif']);
+% imagesc(img); axis image off; colormap(gca, gray); title('MT lines — frame 1');
+%
+% subplot(1,3,2);
+% img = imread([noisypath filesep '01_noisyvid__mct.tif']);
+% imagesc(img); axis image off; colormap(gca, hot); title('High SNR — frame 1');
+%
+% subplot(1,3,3);
+% img = imread([noisypath filesep '02_noisyvid__mct.tif']);
+% imagesc(img); axis image off; colormap(gca, hot); title('Low SNR — frame 1');
+%
+% %% Play MT line movie
+% mt_lines = loadData([noisypath filesep '00_mt_lines__mct.tif']);
+% figure('Name', 'MT lines — moving structures');
+% implay(double(mt_lines) ./ 65535);
+%
+% %% Play 2x super-resolved cumulant GT movie
+% gt_cum_path = [settings.mainpath filesep '001_Training_' filesep 'GT' filesep ...
+%     'ConvDown' filesep 'Rescaled_GTcum'];
+% gt_cum_fwhm = Optic.fwhm_psf / 2;
+% gt_cum_file = [gt_cum_path filesep '2o_cum_' settings.subfold_name '_GTconvres_' num2str(gt_cum_fwhm) 'nm.tif'];
+% if exist(gt_cum_file, 'file')
+%     gt_cum_movie = loadData(gt_cum_file);
+%     figure('Name', '2o cum GT movie — super-resolved');
+%     implay(double(gt_cum_movie) ./ 65535);
+% end

@@ -64,25 +64,20 @@ settings.seed = randi([1,10000]);
 settings.mainpath = 'TrainingSet/tiff_files/Dens1000_on3_off2_Cam_WillyFiltered';
 mkdir(settings.mainpath);
 exp_time = 1000/Cam.fps; % exposure time in ms
-settings.ontime = 3*exp_time; % on-time in frames*exp_time
-settings.offtime = 2*exp_time; %off-time in frames*exp_time
-settings.avg_bleach = 50;
+settings.ontime       = 1 * exp_time;          % on-time: 10 ms at 100 fps
+settings.offtime_list = [600, 1200, 2400];     % three off-times → three emitter densities
+settings.avg_bleach   = 500;
 
+settings.dens          = [5000, 5000];          % emitter density (#emitters/um^2) per pattern
+settings.pattern_range = [20 100];              % number of MTs per FOV
 
-settings.dens = [1000, 1000]; % Set an emitter density (#emitters/um^2) for each pattern
-settings.pattern_range = [15 50]; % Set a number for each pattern type for each FOV 
-
-
-% creates HSR_level for the first movie and creates other movies by using
-% a random value between min_lim and max_lim.... [min_lim max_lim HSNR_level]
-settings.sbr_range = [0.5 0.15 15]; % signal-to-background ratio for non-stationary(blinking) background 
-settings.stsbr_range = [10 10 30];  % signal-to-background ratio for stationary(non-blinking) background
-settings.Ion_range = [20 100 200];  % average #photons/frame/emitter
-settings.fwhmout_range = [2000 4000 3000]; %FWHM of non-stationary background
-
+settings.sbr_range    = [15 15 15];             % signal-to-background ratio (fixed at 15)
+settings.stsbr_range  = [10 10 30];
+settings.Ion_list     = [100, 80, 60, 40];      % 4 SNR levels per off-time
+settings.fwhmout_range = [2000 4000 3000];
 
 settings.num_movie = 50;
-settings.num_snr = 10; %10; % minimum 5
+settings.num_snr   = 12;  % 3 off-times × 4 Ion values
 settings.num_bg = 0;
 settings.rand_bg = [0 1000]; %[0 1000];
 settings.rand_fwhm = [300 500];%[300 500];

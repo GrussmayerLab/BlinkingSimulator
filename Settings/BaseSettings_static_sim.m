@@ -4,7 +4,7 @@
 
 %%%%%%%%%%%%%%% FOV and PATTERN parameters %%%%%%%%%%%%%%%
 Grid.pxsize =  10;      % Pixel size in nm (scalar)
-Grid.pxnum = 1280;      % Pixel count on axis (integer)
+Grid.pxnum = 2560;      % Pixel count on axis (integer)
 
 Pattern.shape = {"microtubules","microtubules"};
 
@@ -26,7 +26,7 @@ Cam.Qgain = Cam.QE * Cam.gain;
 
 Optic.fwhm_gt = 55;
 Optic.downfactor = 10;
-Optic.fwhm_psf = 270;
+Optic.fwhm_psf = 220;
 Optic.bgstationary = 0;
 
 %%%%%%%%%%%%%%% GT parameters %%%%%%%%%%%%%%%

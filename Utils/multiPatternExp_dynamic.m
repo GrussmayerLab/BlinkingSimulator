@@ -19,12 +19,12 @@ GroundT.seed_origin = settings.seed;
 rng(GroundT.seed);
 mainpath = settings.mainpath;
 Fluo.ontime = settings.ontime;
-Fluo.offtime = settings.offtime;
+if isfield(settings, 'offtime'), Fluo.offtime = settings.offtime; end
 Fluo.dens = settings.dens;
 Fluo.avbleach = settings.avg_bleach;
 sbr_range = settings.sbr_range;
 stsbr_range = settings.stsbr_range;
-Ion_range = settings.Ion_range;
+if isfield(settings, 'Ion_range'), Ion_range = settings.Ion_range; end
 fwhmout_range = settings.fwhmout_range;
 pattern_range = settings.pattern_range;
 num_snr = settings.num_snr;
@@ -82,9 +82,19 @@ for pn = 1:num_movie
     gtGen_v2(emitter_dist, GroundT, Param, GTpath, settings.subfold_name, plotfig, useGPU);
 
     %% SNR/SBR variants
-    Ion_list   = [Ion_range(3), Ion_range(3), Ion_range(1), Ion_range(1), Ion_range(1) + (Ion_range(2) - Ion_range(1)).*rand(1, max(0, num_snr - 3))];
-    sbr_list   = [sbr_range(3), sbr_range(1), sbr_range(3), sbr_range(1), sbr_range(1) + (sbr_range(2) - sbr_range(1)).*rand(1, max(0, num_snr - 3))];
-    stsbr_list = [stsbr_range(3), stsbr_range(1) + (stsbr_range(2) - stsbr_range(1)).*rand(1, numel(Ion_list) - 1)];
+    if isfield(settings, 'Ion_list') && isfield(settings, 'offtime_list')
+        % Paper: structured grid — 3 off-times × 4 Ion values = 12 movies
+        movie_offtime = repelem(settings.offtime_list(:)', numel(settings.Ion_list));
+        Ion_list      = repmat(settings.Ion_list(:)', 1, numel(settings.offtime_list));
+        sbr_list      = sbr_range(3) * ones(1, numel(Ion_list));
+        stsbr_list    = stsbr_range(3) * ones(1, numel(Ion_list));
+    else
+        % Legacy: random variation around given ranges
+        Ion_list   = [Ion_range(3), Ion_range(3), Ion_range(1), Ion_range(1), Ion_range(1) + (Ion_range(2) - Ion_range(1)).*rand(1, max(0, num_snr - 3))];
+        sbr_list   = [sbr_range(3), sbr_range(1), sbr_range(3), sbr_range(1), sbr_range(1) + (sbr_range(2) - sbr_range(1)).*rand(1, max(0, num_snr - 3))];
+        stsbr_list = [stsbr_range(3), stsbr_range(1) + (stsbr_range(2) - stsbr_range(1)).*rand(1, numel(Ion_list) - 1)];
+        movie_offtime = repmat(Fluo.offtime, 1, numel(Ion_list));
+    end
     fwhmout_list_list = cell(1, numel(Ion_list));
 
     for ssnr = 1:numel(Ion_list)
@@ -111,6 +121,7 @@ for pn = 1:num_movie
         end
 
         Fluo.Ion     = Ion_list(ssnr);
+        Fluo.offtime = movie_offtime(ssnr);
         Optic.sbr    = sbr_list(ssnr);
         Optic.st_sbr = stsbr_list(ssnr);
         Optic.fwhm_out = fwhmout_list;
