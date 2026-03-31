@@ -12,9 +12,12 @@ Pattern.rmax = 1;     % Outer radius in pixels / tube diameter
 Pattern.rmin = 0.6*Pattern.rmax;
 
 % OU dynamics parameters — controls MT shape fluctuations
-Pattern.Dyn.sigma_angle = 0.4;   % rad — equilibrium bend amplitude per segment
+Pattern.Dyn.sigma_angle = 0.3;   % rad — equilibrium bend amplitude per segment
 Pattern.Dyn.L_corr      = 1;     % segments — spatial smoothness of bending
-Pattern.Dyn.drift_D     = 0.000000;      % um^2/s — whole-MT lateral drift (0 = disabled)
+Pattern.Dyn.drift_D         = 0.00000001;    % um^2/s — Brownian lateral drift (0 = disabled)
+Pattern.Dyn.motor_speed     = 0.5;    % um/s  — directed motor-driven speed (0 = disabled)
+%                                       range 0.3–1.5 mimics kinesin/dynein gliding
+Pattern.Dyn.motor_along_axis = true;  % true = along MT axis; false = random direction
 Pattern.Dyn.cosa        = 0.05;
 Pattern.Dyn.tau_relax   = 20;   % s — OU relaxation time (slow coherent movement)
 % Pattern.Dyn.fps and Pattern.rectime are set per-movie in multiPatternExp_dynamic

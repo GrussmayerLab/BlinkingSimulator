@@ -19,10 +19,15 @@ function [paths_perframe, masks_stack] = mt_fluctuations(paths, path_alpha0s, fr
 %                   Suggested: 0.04-0.15 for visible motion
 %     .L_corr       correlation length along chain [segments]
 %                   Suggested: 5-20; larger = smoother bending
-%     .drift_D      lateral diffusion of whole MT [um^2/s], 0 to disable
-%     .fps          frames per second
-%     .cosa         collinearity bound (default 0.85, same as microtubules.m)
-%     .tau_relax    mean-reversion time [s] (default 1e9 s ≈ random walk)
+%     .drift_D          lateral diffusion of whole MT [um^2/s], 0 to disable
+%     .motor_speed      directed motor-driven speed [um/s], 0 to disable
+%                       Each MT gets a random ± direction; range 0.3–1.5 um/s
+%                       mimics kinesin/dynein-driven gliding.
+%     .motor_along_axis if true (default), each MT moves along its own long
+%                       axis; if false, a random fixed direction is assigned.
+%     .fps              frames per second
+%     .cosa             collinearity bound (default 0.85, same as microtubules.m)
+%     .tau_relax        mean-reversion time [s] (default 1e9 s ≈ random walk)
 %                   Suggested: 1-10 s for physically realistic MT fluctuations.
 %                   sigma_angle is the EQUILIBRIUM std; shape reverts to the
 %                   initial MT geometry with this relaxation time.
@@ -55,8 +60,25 @@ kernel_x    = -kernel_half : kernel_half;
 kernel      = exp(-0.5 * (kernel_x / Dyn.L_corr).^2);
 kernel      = kernel / sum(kernel);
 
-% Per-MT drift state: current accumulated offset [um]
+% Per-MT drift state: current accumulated offset [px]
 drift_offset = zeros(num_MT, 2);
+
+% Per-MT motor velocity [px/frame] — constant directed transport
+motor_vel = zeros(num_MT, 2);
+if isfield(Dyn, 'motor_speed') && Dyn.motor_speed > 0
+    speed_px     = Dyn.motor_speed * dt / pixel_size_um;  % um/s → px/frame
+    along_axis   = ~isfield(Dyn, 'motor_along_axis') || Dyn.motor_along_axis;
+    for i = 1:num_MT
+        if along_axis
+            theta = path_alpha0s(i);         % move along MT's own long axis
+        else
+            theta = rand() * 2 * pi;         % random fixed direction
+        end
+        dir = [cos(theta), sin(theta)];
+        if rand() > 0.5, dir = -dir; end     % random plus/minus end choice
+        motor_vel(i, :) = speed_px * dir;
+    end
+end
 
 % OU decay and noise amplitude (frame-rate-dependent, computed once)
 % For theta(t+dt) = decay*theta(t) + (1-decay)*theta_mean + sigma_noise*xi,
@@ -102,10 +124,13 @@ for f = 1:frames
         new_angles = max(min(new_angles, angle_bound), -angle_bound);
         current_angles{i} = new_angles;
 
-        %% 2. Optional whole-MT rigid-body Brownian drift
+        %% 2. Whole-MT rigid-body translation: Brownian drift + directed motor
         if Dyn.drift_D > 0
-            sigma_drift = sqrt(2 * Dyn.drift_D * dt) / pixel_size_um;  % [px]
+            sigma_drift        = sqrt(2 * Dyn.drift_D * dt) / pixel_size_um;  % [px]
             drift_offset(i, :) = drift_offset(i, :) + randn(1, 2) * sigma_drift;
+        end
+        if any(motor_vel(i, :))
+            drift_offset(i, :) = drift_offset(i, :) + motor_vel(i, :);
         end
 
         %% 3. Recompute waypoints from updated angles

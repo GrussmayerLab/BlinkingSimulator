@@ -188,6 +188,10 @@ for nf = 1:num_loop
         blinkpsf_noisy(:,:,strt:fnsh) = data_poisson_tmp + randn(size(data_poisson_tmp)).*sqrt(varmap(st_x:fn_x,st_y:fn_y)) + offsetmap(st_x:fn_x,st_y:fn_y);
 
     elseif strcmp(Cam.type, 'EMCCD')
+    elseif strcmp(Cam.type, 'Sim')
+        % Simplified camera: flat Poisson shot noise + Gaussian readout noise
+        data_poisson_tmp = double(imnoise(uint16(blinkpsf_noisy(:,:,strt:fnsh) .* Cam.Qgain), 'poisson'));
+        blinkpsf_noisy(:,:,strt:fnsh) = data_poisson_tmp + randn(size(data_poisson_tmp)) .* Cam.readout;
     else
     end
 

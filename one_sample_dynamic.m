@@ -22,7 +22,7 @@ settings.subext        = '_mct';
 settings.pattern_range = [20 100];
 settings.dens          = [5000, 5000];
 settings.rectime       = [1 1];
-settings.rand_bg       = [0 1000];
+settings.rand_bg       = [100 1000];
 settings.rand_fwhm     = [300 500];
 settings.sbr_range     = [15 15 15];
 settings.stsbr_range   = [10 10 30];
@@ -35,8 +35,8 @@ settings.ontime      = 1 * exp_time;
 settings.avg_bleach  = 500;
 
 %% Grid overrides for preview (full pipeline uses 1280px)
-settings.pxnum      = 1024;  % must be > 277px (GT PSF kernel size)
-settings.downfactor = 4;     % 1024/4 = 256px output
+settings.pxnum      = 2560;  % must be > 277px (GT PSF kernel size)
+settings.downfactor = 10;     % 1024/4 = 256px output
 
 mkdir(settings.mainpath);
 subseq = 10; useGPU = 1;
